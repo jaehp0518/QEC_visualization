@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Toric Code Error Correction Visualization</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: white;
+        }
+        
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+        
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            background: linear-gradient(45deg, #ff6b6b, #4ecdc4);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 20px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 10px 15px;
+            border-radius: 10px;
+            backdrop-filter: blur(5px);
+        }
+        
+        label {
+            font-weight: bold;
+            color: white;
+            font-size: 14px;
+        }
+        
+        input {
+            padding: 6px 10px;
+            border: none;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            font-size: 14px;
+            width: 80px;
+        }
+        
+        input::placeholder {
+            color: rgba(255, 255, 255, 0.7);
+        }
+        
+        button {
+            padding: 10px 16px;
+            margin: 3px;
+            border: none;
+            border-radius: 8px;
+            background: linear-gradient(45deg, #ff6b6b, #4ecdc4);
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            font-size: 14px;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+        }
+        
+        button.toggle-active {
+            background: linear-gradient(45deg, #4ecdc4, #44a08d);
+            box-shadow: 0 0 15px rgba(78, 205, 196, 0.5);
+        }
+        
+        .canvas-container {
+            text-align: center;
+            margin: 20px 0;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 15px;
+            backdrop-filter: blur(5px);
+        }
+        
+        canvas {
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .legend {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            backdrop-filter: blur(5px);
+            font-size: 14px;
+        }
+        
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 3px;
+            border: 1px solid rgba(255, 255, 255, 0.5);
+        }
+        
+        .status {
+            text-align: center;
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 10px;
+            font-weight: bold;
+            font-size: 1.1em;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(5px);
+        }
+        
+        .success {
+            background: linear-gradient(45deg, #4ecdc4, #44a08d);
+        }
+        
+        .failure {
+            background: linear-gradient(45deg, #ff6b6b, #ee5a52);
+        }
+        
+        .info {
+            margin-top: 20px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            backdrop-filter: blur(5px);
+            line-height: 1.6;
+        }
+        
+        .phase-info {
+            text-align: center;
+            margin: 10px 0;
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #4ecdc4;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Toric Code Error Correction</h1>
+        
+        <div class="controls">
+            <div class="control-group">
+                <label for="gridSize">Grid Size:</label>
+                <input type="number" id="gridSize" value="4" min="3" max="8">
+            </div>
+            <div class="control-group">
+                <label for="errorProb">Error Prob:</label>
+                <input type="number" id="errorProb" value="0.3" min="0" max="1" step="0.1">
+            </div>
+            <button onclick="generateNewErrors()">Generate Errors</button>
+            <button onclick="runDecoding()">Run Decoding</button>
+            <button onclick="showFinalResult()">Show Final Result</button>
+            <button onclick="togglePerpendicularEdges()" id="togglePerp">Show Perpendicular Edges</button>
+            <button onclick="clearAll()">Clear All</button>
+        </div>
+        <div class="phase-info" id="phaseInfo">Click "Generate Errors" to start</div>
+        <div class="canvas-container">
+            <canvas id="toricCanvas" width="600" height="600"></canvas>
+        </div>
+        <div class="legend" id="legend">
+            <div class="legend-item">
+                <div class="legend-color" style="background: #333;"></div>
+                <span>Normal Qubit</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #ff4444;"></div>
+                <span>Initial Error</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #ffff44; border: 2px solid #333;"></div>
+                <span>Syndrome (Anyon)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #44ff44;"></div>
+                <span>Correction Path</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #ff8888;"></div>
+                <span>Final Error</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #0088ff;"></div>
+                <span>Perpendicular Edge</span>
+            </div>
+        </div>
+        <div class="status" id="status"></div>
+        <div class="info">
+            <strong>Instructions:</strong><br>
+            1. <strong>Generate Errors:</strong> Creates random errors and shows syndromes (anyons)<br>
+            2. <strong>Run Decoding:</strong> Shows correction paths connecting anyon pairs<br>
+            3. <strong>Show Final Result:</strong> Displays final error configuration after correction<br>
+            4. <strong>Toggle Perpendicular Edges:</strong> Shows blue perpendicular lines for error edges<br>
+            5. <strong>Interactive:</strong> Click on edges to manually toggle errors at any stage
+        </div>
+    </div>
+    <script>
+        let N = 4;
+        let p = 0.3;
+        let EH_initial = [];
+        let EV_initial = [];
+        let SM = [];
+        let dEH = [];
+        let dEV = [];
+        let EH_final = [];
+        let EV_final = [];
+        let currentPhase = 'initial'; // 'initial', 'errors', 'decoding', 'final'
+        let showPerpendicularEdges = false;
+        
+        function initializeMatrices() {
+            EH_initial = Array(N).fill().map(() => Array(N).fill(false));
+            EV_initial = Array(N).fill().map(() => Array(N).fill(false));
+            SM = Array(N).fill().map(() => Array(N).fill(false));
+            dEH = Array(N).fill().map(() => Array(N).fill(false));
+            dEV = Array(N).fill().map(() => Array(N).fill(false));
+            EH_final = Array(N).fill().map(() => Array(N).fill(false));
+            EV_final = Array(N).fill().map(() => Array(N).fill(false));
+        }
+        
+        function generateErrorMatrix(prob) {
+            const matrix = Array(N).fill().map(() => Array(N).fill(false));
+            for (let i = 0; i < N; i++) {
+                for (let j = 0; j < N; j++) {
+                    matrix[i][j] = Math.random() < prob;
+                }
+            }
+            return matrix;
+        }
+        
+        function calculateStabilizerMatrix(EH, EV) {
+            const sm = Array(N).fill().map(() => Array(N).fill(false));
+            for (let i = 0; i < N; i++) {
+                for (let j = 0; j < N; j++) {
+                    const sum = (EV[i][j] ? 1 : 0) + 
+                               (EV[i][(j + 1) % N] ? 1 : 0) + 
+                               (EH[i][j] ? 1 : 0) + 
+                               (EH[(i + 1) % N][j] ? 1 : 0);
+                    sm[i][j] = (sum % 2) === 1;
+                }
+            }
+            return sm;
+        }
+        
+        function decoding(SM) {
+            const dEH = Array(N).fill().map(() => Array(N).fill(false));
+            const dEV = Array(N).fill().map(() => Array(N).fill(false));
+            let defects = [];
+            for (let r = 0; r < N; r++) {
+                for (let c = 0; c < N; c++) {
+                    if (SM[r][c]) {
+                        defects.push([r, c]);
+                    }
+                }
+            }
+
+            while (defects.length > 0) {
+                const startNode = defects.shift();
+                const [r1, c1] = startNode;
+
+                // BFS to find the closest defect
+                const q = [startNode];
+                const visited = new Set([`${r1},${c1}`]);
+                const came_from = new Map([[`${r1},${c1}`, null]]);
+                
+                let targetNode = null;
+                
+                while (q.length > 0) {
+                    const [currentR, currentC] = q.shift();
+                    
+                    // Check if the current node is an unpaired defect (and not the start node)
+                    if ((currentR !== r1 || currentC !== c1) && SM[currentR][currentC]) {
+                         const isTargetPaired = defects.every(d => d[0] !== currentR || d[1] !== currentC);
+                         if (!isTargetPaired) {
+                             targetNode = [currentR, currentC];
+                             break;
+                         }
+                    }
+                    
+                    const moves = [[0, 1], [0, -1], [1, 0], [-1, 0]]; // R, L, D, U
+                    for (const [dr, dc] of moves) {
+                        const nextR = (currentR + dr + N) % N;
+                        const nextC = (currentC + dc + N) % N;
+                        const nextKey = `${nextR},${nextC}`;
+
+                        if (!visited.has(nextKey)) {
+                            visited.add(nextKey);
+                            came_from.set(nextKey, [currentR, currentC]);
+                            q.push([nextR, nextC]);
+                        }
+                    }
+                }
+
+                if (targetNode) {
+                    // Remove the paired defect from the list
+                    defects = defects.filter(d => d[0] !== targetNode[0] || d[1] !== targetNode[1]);
+
+                    // Trace back the path and update dEH, dEV
+                    let curr = targetNode;
+                    while (curr[0] !== r1 || curr[1] !== c1) {
+                        const prev = came_from.get(`${curr[0]},${curr[1]}`);
+                        const [prevR, prevC] = prev;
+                        const [currR, currC] = curr;
+
+                        // Determine move and flip the correct edge
+                        // Move Down: from (r, c) to (r+1, c) -> crosses EH[r+1][c]
+                        if ((currR - prevR + N) % N === 1) dEH[currR][currC] = !dEH[currR][currC];
+                        // Move Up: from (r, c) to (r-1, c) -> crosses EH[r][c]
+                        if ((prevR - currR + N) % N === 1) dEH[prevR][prevC] = !dEH[prevR][prevC];
+                        // Move Right: from (r, c) to (r, c+1) -> crosses EV[r][c+1]
+                        if ((currC - prevC + N) % N === 1) dEV[currR][currC] = !dEV[currR][currC];
+                        // Move Left: from (r, c) to (r, c-1) -> crosses EV[r][c]
+                        if ((prevC - currC + N) % N === 1) dEV[prevR][prevC] = !dEV[prevR][prevC];
+                        
+                        curr = prev;
+                    }
+                }
+            }
+            return [dEH, dEV];
+        }
+
+        function matrixSum(A, B) {
+            const C = Array(N).fill().map(() => Array(N).fill(false));
+            for (let i = 0; i < N; i++) {
+                for (let j = 0; j < N; j++) {
+                    C[i][j] = A[i][j] !== B[i][j]; // XOR
+                }
+            }
+            return C;
+        }
+        
+        function checkLogicalError(EH, EV) {
+            const horizontalLoopParity = EV.reduce((sum, row) => sum + (row[0] ? 1 : 0), 0) % 2;
+            if (horizontalLoopParity === 1) return false;
+            
+            const verticalLoopParity = EH[0].reduce((sum, val) => sum + (val ? 1 : 0), 0) % 2;
+            if (verticalLoopParity === 1) return false;
+            
+            return true;
+        }
+        
+        function drawPerpendicularEdge(ctx, centerX, centerY, orientation, cellSize) {
+            const edgeLength = cellSize * 0.8;
+            
+            ctx.strokeStyle = '#0088ff';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            
+            if (orientation === 'horizontal') {
+                // For horizontal error edge, draw vertical perpendicular
+                ctx.moveTo(centerX, centerY - edgeLength / 2);
+                ctx.lineTo(centerX, centerY + edgeLength / 2);
+            } else {
+                // For vertical error edge, draw horizontal perpendicular
+                ctx.moveTo(centerX - edgeLength / 2, centerY);
+                ctx.lineTo(centerX + edgeLength / 2, centerY);
+            }
+            
+            ctx.stroke();
+        }
+        
+        function drawToricCode() {
+            const canvas = document.getElementById('toricCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            const cellSize = Math.min(canvas.width, canvas.height) / (N + 1);
+            const offsetX = (canvas.width - N * cellSize) / 2;
+            const offsetY = (canvas.height - N * cellSize) / 2;
+            
+            // Draw grid lines
+            ctx.strokeStyle = '#ddd';
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= N; i++) {
+                // Vertical lines
+                ctx.beginPath();
+                ctx.moveTo(offsetX + i * cellSize, offsetY);
+                ctx.lineTo(offsetX + i * cellSize, offsetY + N * cellSize);
+                ctx.stroke();
+                
+                // Horizontal lines
+                ctx.beginPath();
+                ctx.moveTo(offsetX, offsetY + i * cellSize);
+                ctx.lineTo(offsetX + N * cellSize, offsetY + i * cellSize);
+                ctx.stroke();
+            }
+            
+            // Draw horizontal qubits (on horizontal edges)
+            for (let i = 0; i < N; i++) {
+                for (let j = 0; j < N; j++) {
+                    const x = offsetX + j * cellSize + cellSize / 2;
+                    const y = offsetY + i * cellSize;
+                    
+                    let color = '#333'; // Default
+                    let hasError = false;
+                    
+                    if (currentPhase === 'final') {
+                        hasError = EH_final[i][j];
+                        color = hasError ? '#ff8888' : '#333';
+                    } else if (currentPhase === 'decoding') {
+                        if (dEH[i][j]) color = '#44ff44'; // Correction
+                        else if (EH_initial[i][j]) color = '#ff4444'; // Initial error
+                        else color = '#333';
+                        hasError = EH_initial[i][j] || dEH[i][j];
+                    } else { // errors or initial
+                        hasError = EH_initial[i][j];
+                        color = hasError ? '#ff4444' : '#333';
+                    }
+                    
+                    ctx.fillStyle = color;
+                    ctx.fillRect(x - 12, y - 5, 24, 10);
+                    ctx.strokeStyle = '#000';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(x - 12, y - 5, 24, 10);
+                    
+                    if (hasError && showPerpendicularEdges) {
+                        drawPerpendicularEdge(ctx, x, y, 'horizontal', cellSize);
+                    }
+                }
+            }
+            
+            // Draw vertical qubits (on vertical edges)
+            for (let i = 0; i < N; i++) {
+                for (let j = 0; j < N; j++) {
+                    const x = offsetX + j * cellSize;
+                    const y = offsetY + i * cellSize + cellSize / 2;
+                    
+                    let color = '#333'; // Default
+                    let hasError = false;
+                    
+                     if (currentPhase === 'final') {
+                        hasError = EV_final[i][j];
+                        color = hasError ? '#ff8888' : '#333';
+                    } else if (currentPhase === 'decoding') {
+                        if (dEV[i][j]) color = '#44ff44'; // Correction
+                        else if (EV_initial[i][j]) color = '#ff4444'; // Initial error
+                        else color = '#333';
+                        hasError = EV_initial[i][j] || dEV[i][j];
+                    } else { // errors or initial
+                        hasError = EV_initial[i][j];
+                        color = hasError ? '#ff4444' : '#333';
+                    }
+                    
+                    ctx.fillStyle = color;
+                    ctx.fillRect(x - 5, y - 12, 10, 24);
+                    ctx.strokeStyle = '#000';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(x - 5, y - 12, 10, 24);
+                    
+                    if (hasError && showPerpendicularEdges) {
+                        drawPerpendicularEdge(ctx, x, y, 'vertical', cellSize);
+                    }
+                }
+            }
+            
+            // Draw syndrome measurements (at cell centers) - only show in errors and decoding phases
+            if (currentPhase === 'errors' || currentPhase === 'decoding') {
+                for (let i = 0; i < N; i++) {
+                    for (let j = 0; j < N; j++) {
+                        if (!SM[i] || SM[i][j] === undefined) continue;
+                        const x = offsetX + j * cellSize + cellSize / 2;
+                        const y = offsetY + i * cellSize + cellSize / 2;
+                        
+                        // Draw syndrome circle
+                        ctx.beginPath();
+                        ctx.arc(x, y, 18, 0, 2 * Math.PI);
+                        ctx.fillStyle = SM[i][j] ? '#ffff44' : 'rgba(255, 255, 255, 0.8)';
+                        ctx.fill();
+                        ctx.strokeStyle = '#333';
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                        
+                        // Draw syndrome value
+                        ctx.fillStyle = '#333';
+                        ctx.font = 'bold 16px Arial';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText(SM[i][j] ? '1' : '0', x, y);
+                    }
+                }
+            }
+            
+            // Add click handlers for interactive editing
+            canvas.onclick = function(event) {
+                const rect = canvas.getBoundingClientRect();
+                const clickX = event.clientX - rect.left;
+                const clickY = event.clientY - rect.top;
+                
+                // Check if click is on horizontal edge
+                for (let i = 0; i < N; i++) {
+                    for (let j = 0; j < N; j++) {
+                        const x = offsetX + j * cellSize + cellSize / 2;
+                        const y = offsetY + i * cellSize;
+                        
+                        if (Math.abs(clickX - x) < 15 && Math.abs(clickY - y) < 8) {
+                            EH_initial[i][j] = !EH_initial[i][j];
+                            updateAfterEdit();
+                            return;
+                        }
+                    }
+                }
+                
+                // Check if click is on vertical edge
+                for (let i = 0; i < N; i++) {
+                    for (let j = 0; j < N; j++) {
+                        const x = offsetX + j * cellSize;
+                        const y = offsetY + i * cellSize + cellSize / 2;
+                        
+                        if (Math.abs(clickX - x) < 8 && Math.abs(clickY - y) < 15) {
+                            EV_initial[i][j] = !EV_initial[i][j];
+                            updateAfterEdit();
+                            return;
+                        }
+                    }
+                }
+            };
+        }
+        
+        function updateAfterEdit() {
+            SM = calculateStabilizerMatrix(EH_initial, EV_initial);
+            if (currentPhase === 'decoding') {
+                [dEH, dEV] = decoding(SM);
+            } else if (currentPhase === 'final') {
+                [dEH, dEV] = decoding(SM); // re-decode
+                EH_final = matrixSum(EH_initial, dEH);
+                EV_final = matrixSum(EV_initial, dEV);
+            }
+            drawToricCode();
+        }
+        
+        function togglePerpendicularEdges() {
+            showPerpendicularEdges = !showPerpendicularEdges;
+            const button = document.getElementById('togglePerp');
+            
+            if (showPerpendicularEdges) {
+                button.textContent = 'Hide Perpendicular Edges';
+                button.classList.add('toggle-active');
+            } else {
+                button.textContent = 'Show Perpendicular Edges';
+                button.classList.remove('toggle-active');
+            }
+            
+            drawToricCode();
+        }
+        
+        function generateNewErrors() {
+            N = parseInt(document.getElementById('gridSize').value);
+            if (isNaN(N) || N < 3) N = 3;
+            document.getElementById('gridSize').value = N;
+
+            p = parseFloat(document.getElementById('errorProb').value);
+            
+            initializeMatrices();
+            EH_initial = generateErrorMatrix(p);
+            EV_initial = generateErrorMatrix(p);
+            SM = calculateStabilizerMatrix(EH_initial, EV_initial);
+            
+            currentPhase = 'errors';
+            document.getElementById('phaseInfo').textContent = 'Phase 1: Initial Errors & Syndromes Generated';
+            drawToricCode();
+            
+            document.getElementById('status').textContent = `Generated errors with probability ${p}. Yellow circles show syndrome locations (anyons).`;
+            document.getElementById('status').className = 'status';
+        }
+        
+        function runDecoding() {
+            if (currentPhase === 'initial' || currentPhase === 'final') {
+                generateNewErrors();
+            }
+            
+            [dEH, dEV] = decoding(SM);
+            currentPhase = 'decoding';
+            document.getElementById('phaseInfo').textContent = 'Phase 2: Decoding - Correction Paths Shown';
+            drawToricCode();
+            
+            document.getElementById('status').textContent = 'Decoding complete. Green edges show correction paths connecting anyon pairs.';
+            document.getElementById('status').className = 'status';
+        }
+        
+        function showFinalResult() {
+            if (currentPhase === 'initial') {
+                generateNewErrors(); // Run full sequence
+            }
+            if (currentPhase !== 'final') { // only run decoder if not already in final state
+                [dEH, dEV] = decoding(SM);
+            }
+            
+            EH_final = matrixSum(EH_initial, dEH);
+            EV_final = matrixSum(EV_initial, dEV);
+            
+            currentPhase = 'final';
+            document.getElementById('phaseInfo').textContent = 'Phase 3: Final Result After Correction';
+            drawToricCode();
+            
+            const success = checkLogicalError(EH_final, EV_final);
+            const statusEl = document.getElementById('status');
+            
+            if (success) {
+                statusEl.textContent = `SUCCESS: Decoding successful! No logical errors remain.`;
+                statusEl.className = 'status success';
+            } else {
+                statusEl.textContent = `FAILURE: Logical errors remain after correction.`;
+                statusEl.className = 'status failure';
+            }
+        }
+        
+        function clearAll() {
+            N = parseInt(document.getElementById('gridSize').value);
+            initializeMatrices();
+            currentPhase = 'initial';
+            document.getElementById('phaseInfo').textContent = 'Click "Generate Errors" to start';
+            drawToricCode();
+            document.getElementById('status').textContent = '';
+            document.getElementById('status').className = 'status';
+        }
+        
+        // Event listeners
+        document.getElementById('gridSize').addEventListener('change', function() {
+            N = parseInt(this.value);
+            if (isNaN(N) || N < 3) N = 3;
+            this.value = N;
+            clearAll();
+        });
+        
+        document.getElementById('errorProb').addEventListener('change', function() {
+            p = parseFloat(this.value);
+        });
+        
+        // Initialize
+        initializeMatrices();
+        drawToricCode();
+    </script>
+</body>
+</html>
